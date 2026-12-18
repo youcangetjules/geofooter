@@ -13,6 +13,22 @@ Append an entry **whenever meaningful code or project-doc changes are made**. Ne
 
 ---
 
+### 2026-12-18 — 1.8.20: **Footer strip keeps its layout in Outlook for Android (1.8.20)**
+
+- Symptom (user screenshot, Android foldable, about 780 px): quip, AURA chip and copyright each on their own line at the left; A/E/S bunched at the top; rows wrapping to three lines; "ASPR / RN" under the buttons. Logged as BUG-042.
+- Cause: Outlook for Android deletes `align` from `<table>` (hteumeuleu/email-bugs#111). Reproduced exactly in Edge by removing that attribute.
+- Fix (`aes/geolocate_headers.py`, one markup for every client, no conditional comments because IMAP stores strip them):
+  - `_footer_float` and the AURA chip table: `float:left|right` beside `align`.
+  - Mirror spacer: `max-width:0vw; max-width:calc((100% - Npx) * 999)`, so it gives up its room when the centred text plus the side item do not fit on one line. `N` comes from the new `_flow_text_px`.
+  - `flow_separators`: a label and its dot are one inline-block; `soft=True` (line 2 only) adds `<wbr>` after spaces and after the dots and colons of a long host name or address. Line 1 is left alone because VBA finds the footer by its heading text.
+  - Quick actions: label, the five chips as a group, and the ASPR + RN run are inline-blocks; the row cell has `overflow-wrap:anywhere`.
+  - Letters column: `height:100%` on the nested table and `height:1px` on its cell, so a browser spreads A/E/S down the strip.
+- Word's engine, measured by pixel diff of a hidden Word render before and after at 1400 / 1000 / 700 / 500 px: it skips `float`, `display:inline-block`, `overflow-wrap`, the height pair, `calc()` and `vw`. It **obeys `max-width:0` and `0px` on a table** (the spacer vanished and rows 1 and 3 moved), which is why the fallback is in `vw`. Remaining difference: `<wbr>` moves two letters of the host name by one pixel (145, 0, 14 and 98 pixels of about a million).
+- Checked: Edge with the app's limits applied at 344 / 412 / 600 / 780 px (780: strip 133 px tall, letters within 6 px of their row centres, nothing past the right edge); plain Edge at 1100 / 1500 px unchanged in structure. Tests: 3 added and 1 updated in `tests/test_report_attachment.py`; 134 pass with `--ignore=tests/test_guri_import.py`.
+- Not checked: the Outlook for Android app itself, iOS Outlook, Gmail. At 344 px the strip is orderly but about 400 px tall; shrinking the logo column on small phones would need a `<style>` block and was left out.
+- Also logged: BUG-043 (`tests/test_guri_import.py` aborts pytest collection).
+- Follow-up: rescan a mail and look at it on the phone, then close BUG-042. No VBA re-import.
+
 ### 2026-11-19 — 1.8.19: **Importer: wait for File > Remove to be available (1.8.19)**
 
 - Symptom: `Import_VBA_ViaUi.ps1` failed twice at "Removing MSCANAppBootstrap" with "Menu item is disabled: File > Remove"; the session was left on the per-send prompt as designed. A read-only check seconds later showed the command enabled.

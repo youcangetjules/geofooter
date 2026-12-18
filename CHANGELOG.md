@@ -20,6 +20,10 @@ e.g. `Fix Create-GURI silent insert failure for long document paths`.
 
 ## [Unreleased]
 
+## [1.8.20] — 2026-12-18
+
+- **The scan footer holds its layout in Outlook on a phone (BUG-042).** Outlook for Android throws away the instruction that kept the quip, the AURA chip and the copyright at the right of their rows, so they stacked at the left and the A / E / S letters bunched at the top. The footer now gives the same instruction a second way that the phone app keeps. On a narrow screen a label and its dot stay together, the five buttons stay together, "ASPR / RN" stays in one piece, and a long server name breaks at a dot only when it cannot fit. Desktop Outlook draws the footer as before. Checked in a browser set up to behave like the phone app, not on a phone. Rescan a mail to give it the new footer. No VBA change.
+
 ## [1.8.19] — 2026-11-19
 
 - **The VBA update waits for the editor before removing a module.** Two updates in a row failed with "Menu item is disabled: File > Remove" because the command is greyed out for a moment after the code pane is written. The importer now reselects the module and waits (up to 20 s) until the editor offers the command.

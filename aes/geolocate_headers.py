@@ -720,16 +720,21 @@ def _footer_aes_letters_column() -> str:
                 f"background:{AES_STRIP_BG}; font-size:1px; line-height:1px; "
                 f"mso-line-height-rule:exactly;'>&nbsp;</td></tr>"
             )
+    # The two heights are for browsers. When the rows have wrapped, the letters
+    # spread down the strip, one beside each row, instead of bunching at the
+    # top. A browser only stretches the inner table to 100% of a cell that has
+    # some height of its own, hence the 1px. Word treats both as minimums the
+    # content already exceeds.
     nested = (
         f"<table border='0' cellpadding='0' cellspacing='0' width='{AES_STRIP_AES_COL}' "
-        f"bgcolor='{AES_STRIP_BG}' style='width:{AES_STRIP_AES_COL}px; "
+        f"bgcolor='{AES_STRIP_BG}' style='width:{AES_STRIP_AES_COL}px; height:100%; "
         f"border-collapse:collapse; background:{AES_STRIP_BG};'>"
         f"{''.join(parts)}</table>"
     )
     return (
         f"<td rowspan='5' width='{AES_STRIP_AES_COL}' align='left' valign='top' "
         f"bgcolor='{AES_STRIP_BG}' "
-        f"style='width:{AES_STRIP_AES_COL}px; padding:0; "
+        f"style='width:{AES_STRIP_AES_COL}px; height:1px; padding:0; "
         f"background:{AES_STRIP_BG}; border-right:2px solid {AES_STRIP_BG}; "
         f"text-align:left; vertical-align:top; font-size:1px;'>"
         f"{nested}</td>"
@@ -829,7 +834,7 @@ def _footer_aura_chip_html(
     href_esc = html.escape(href, quote=True)
     return (
         "<table border='0' cellpadding='0' cellspacing='0' width='78' align='right' "
-        "style='border-collapse:collapse; width:78px;'>"
+        "style='border-collapse:collapse; width:78px; float:right;'>"
         f"<tr><td bgcolor='{bg}' align='center' valign='middle' width='78' height='16' "
         f"style='background:{bg}; border:1px solid {border}; "
         f"width:78px; height:16px; {line} text-align:center; padding:0;'>"
@@ -854,12 +859,12 @@ def _footer_count_html(text: str, color: str) -> str:
     )
 
 
-def _footer_text_px(text: str, size: int, *, italic: bool) -> int:
+def _footer_text_px(text: str, size: int, *, italic: bool, bold: bool = False) -> int:
     """Width of a footer label, used so the side columns match."""
     try:
         from PIL import ImageFont
 
-        filename = "segoeuii.ttf" if italic else "segoeui.ttf"
+        filename = "segoeuii.ttf" if italic else "segoeuib.ttf" if bold else "segoeui.ttf"
         font = ImageFont.truetype(rf"C:\Windows\Fonts\{filename}", size)
         return int(font.getlength(text)) + 2
     except Exception:
@@ -1129,18 +1134,59 @@ def readnotify_category() -> str:
 # right-hand item in a floated table. In a narrow window the text wraps, then
 # the floated item drops onto its own line. Nothing is fixed-width except the
 # logo, so nothing is cut off.
+#
+# The same markup is read by browser engines: Outlook on a phone, new Outlook,
+# Outlook on the web. They get a few CSS properties Word skips (float,
+# display:inline-block, overflow-wrap, a max-width in vw or calc()) and the
+# <wbr> tag, which Word also skips. Each was checked by comparing Word's
+# picture of the strip before and after; a max-width in px is not skipped.
+# Nothing here is hidden from Word by a conditional comment: IMAP stores drop
+# comments, which would take the Word layout with it.
+#   - Outlook for Android deletes align= from tables, which is all that made
+#     the right-hand items float. They get float: in CSS as well (BUG-042).
+#   - Each label is an inline-block, so a line still breaks after a dot first,
+#     but a label longer than the line can wrap inside itself.
 # --------------------------------------------------------------------------- #
 
 # A break is forbidden beside a non-breaking space, so runs padded with them
 # (the chips) need an explicit break point between them.
 _FLOW_BREAK = "&#8203;"
+# Browser-only break point (Word skips the tag, so its labels stay whole).
+_SOFT_BREAK = "<wbr>"
 
 
-def _nb_text(fragment: str) -> str:
-    """Make the visible text of an HTML fragment unbreakable; tags are untouched."""
-    return re.sub(
-        r"(^|>)([^<]+)", lambda m: m.group(1) + m.group(2).replace(" ", "&nbsp;"), fragment or ""
-    )
+_FLOW_BOX = "<span style='display:inline-block;'>"
+
+
+def _soft_word(word: str) -> str:
+    """A host name or address: one piece while it fits a line, else cut after a dot or colon."""
+    if len(word) < 16 or not re.search(r"[.:]", word):
+        return word
+    cut = re.sub(r"([.:]+)(?=[^.:])", r"\1" + _SOFT_BREAK, word)
+    return f"{_FLOW_BOX}{cut}</span>"
+
+
+def _ends_in_soft_word(fragment: str) -> bool:
+    """True when the fragment's last thing is a ``_soft_word`` box (which holds no other span)."""
+    return fragment.endswith("</span>") and fragment.rfind("<span") == fragment.rfind(_FLOW_BOX) >= 0
+
+
+def _nb_text(fragment: str, *, soft: bool = False) -> str:
+    """Make the visible text of an HTML fragment unbreakable; tags are untouched.
+
+    ``soft`` lets a browser break at the spaces after all, for labels that can
+    be wider than a phone screen, and inside a long host name or address as
+    the last resort. Not for the top row: VBA finds a footer by its heading
+    text, which a tag in the middle would hide.
+    """
+    def text(match: "re.Match[str]") -> str:
+        run = match.group(2)
+        if soft:
+            space = "&nbsp;" + _SOFT_BREAK
+            return match.group(1) + space.join(_soft_word(w) for w in run.split(" "))
+        return match.group(1) + run.replace(" ", "&nbsp;")
+
+    return re.sub(r"(^|>)([^<]+)", text, fragment or "")
 
 
 def _flow_clean(fragment: str) -> str:
@@ -1154,29 +1200,68 @@ def _flow_clean(fragment: str) -> str:
     return re.sub(r"style=(['\"])([^'\"]*)\1", repl, fragment or "")
 
 
-def flow_separators(inner_html: str, *, color: str, weight: str, size: str = "12px") -> str:
-    """Turn ' | ' into green dots in wrappable inline text. Lines break only after a dot."""
+def flow_separators(
+    inner_html: str, *, color: str, weight: str, size: str = "12px", soft: bool = False
+) -> str:
+    """Turn ' | ' into green dots in wrappable inline text. Lines break only after a dot.
+
+    Each label and its dot sit in an inline-block, which a browser moves to the
+    next line whole. With ``soft`` a label wider than the line may wrap inside
+    itself (see ``_nb_text``).
+    """
     dot = (
         f"<span style='color:{AES_STRIP_DOT}; font-size:8px; mso-text-raise:2px;'>&#9679;</span>"
     )
-    labels = []
-    for part in (inner_html or "").split(" | "):
+    parts = (inner_html or "").split(" | ")
+    units = []
+    for i, part in enumerate(parts):
         part = part.replace(" %% ", "&nbsp;").replace(" ^^ ", "&nbsp;")
-        labels.append(
-            f"<span style='color:{color}; font-family:{AES_STRIP_FONT}; font-size:{size}; "
-            f"font-weight:{weight};'>{_nb_text(_flow_clean(part))}</span>"
+        text = _nb_text(_flow_clean(part), soft=soft)
+        tail = f"&nbsp;{dot}" if i < len(parts) - 1 else ""
+        if tail and _ends_in_soft_word(text):
+            # Chromium breaks between an inline-block and a following
+            # non-breaking space, which left the dot on a line of its own.
+            # Inside the box the dot stays with the word.
+            text, tail = text[: -len("</span>")] + tail + "</span>", ""
+        units.append(
+            f"{_FLOW_BOX}<span style='color:{color}; font-family:{AES_STRIP_FONT}; "
+            f"font-size:{size}; font-weight:{weight};'>{text}</span>{tail}</span>"
         )
-    return f"&nbsp;{dot} ".join(labels)
+    return " ".join(units)
 
 
-def _footer_float(side: str, inner_html: str, *, width: int = 0, height: int = 16) -> str:
-    """A table Word floats left or right. Text wraps beside it and drops below when squeezed."""
+def _flow_text_px(fragment: str, size: int, *, bold: bool) -> int:
+    """Rough one-line width of a strip row's text, tags and zero-width characters removed."""
+    plain = html.unescape(re.sub(r"<[^>]+>", "", fragment or ""))
+    plain = plain.replace("\u200b", "").replace("\u00a0", " ")
+    return _footer_text_px(plain, size, italic=False, bold=bold)
+
+
+def _footer_float(
+    side: str, inner_html: str, *, width: int = 0, height: int = 16, needs_px: int = 0
+) -> str:
+    """A table floated left or right. Text wraps beside it and drops below when squeezed.
+
+    Word floats it for align=, a browser for float: (Outlook for Android
+    removes align= from tables). ``needs_px`` is for a spacer: in a browser it
+    closes up to nothing once the cell is narrower than that, so it stops
+    taking room from a line that has to wrap anyway. A max-width from a
+    negative calc() is clamped to 0. Outlook's phone apps do not accept calc()
+    and are left with the plain zero before it, which suits a phone. That zero
+    is in vw because Word obeys max-width on a table when it knows the unit
+    (0 and 0px both removed the spacer on the desktop) and skips vw and
+    calc(). calc() goes last in case a client drops what follows it.
+    """
     fixed = f"width='{width}' " if width else ""
     fixed_css = f"width:{width}px; " if width else ""
+    yields = (
+        f" max-width:0vw; max-width:calc((100% - {int(needs_px)}px) * 999);" if needs_px > 0 else ""
+    )
     return (
         f"<table border='0' cellpadding='0' cellspacing='0' align='{side}' {fixed}"
-        f"style='{fixed_css}border-collapse:collapse; mso-table-lspace:0pt; mso-table-rspace:0pt; "
-        f"mso-table-tspace:0pt; mso-table-bspace:0pt;'><tr>"
+        f"style='{fixed_css}float:{side}; border-collapse:collapse; "
+        f"mso-table-lspace:0pt; mso-table-rspace:0pt; "
+        f"mso-table-tspace:0pt; mso-table-bspace:0pt;{yields}'><tr>"
         f"<td align='{side}' valign='middle' height='{height}' style='height:{height}px; padding:0; "
         f"font-size:1px; line-height:{height}px; mso-line-height-rule:exactly; text-align:{side};'>"
         f"{inner_html}</td></tr></table>"
@@ -1184,7 +1269,14 @@ def _footer_float(side: str, inner_html: str, *, width: int = 0, height: int = 1
 
 
 def _footer_flow_row(
-    centre_html: str, right_html: str, mirror_px: int, v_pad: str, *, right_px: int = 0
+    centre_html: str,
+    right_html: str,
+    mirror_px: int,
+    v_pad: str,
+    *,
+    right_px: int = 0,
+    text_px: int = 0,
+    right_w: int = 0,
 ) -> str:
     """One strip row: centred inline text, right-hand item floated, mirrored spacer on the left.
 
@@ -1196,15 +1288,25 @@ def _footer_flow_row(
     block plus spacer) equals the space reserved on the right (the floated
     item). ``right_px`` pins the float's width for an item narrower than the
     logo block; wider items size themselves and the spacer makes up the rest.
+
+    ``text_px`` and ``right_w`` are the widths of the text and of the floated
+    item. With them a browser drops the spacer when the row cannot fit on one
+    line: centring a first line that is about to wrap only makes it shorter.
+    The text allowance is generous because a phone has no Segoe UI.
     """
     top, bottom = v_pad.split()
-    spacer = _footer_float("left", "&nbsp;", width=mirror_px, height=1) if mirror_px > 0 else ""
+    spacer = ""
+    if mirror_px > 0:
+        needs = int(mirror_px + text_px * 1.08 + right_w + 8) if text_px and right_w else 0
+        spacer = _footer_float("left", "&nbsp;", width=mirror_px, height=1, needs_px=needs)
     return (
         f"<td valign='middle' bgcolor='{AES_STRIP_BG}' "
         f"style='background:{AES_STRIP_BG}; border-left:2px solid {AES_STRIP_BG}; "
         f"padding:{top} 16px {bottom} 16px; text-align:center; vertical-align:middle; "
         f"font-family:{AES_STRIP_FONT}; font-size:12px; line-height:16px; "
-        f"mso-line-height-rule:at-least;'>"
+        # Last resort for a host name wider than a phone: without it the strip
+        # is wider than the screen and Outlook shrinks the whole message to fit.
+        f"mso-line-height-rule:at-least; overflow-wrap:anywhere;'>"
         f"{spacer}{_footer_float('right', right_html, width=right_px)}{centre_html}</td>"
     )
 
@@ -1220,17 +1322,24 @@ def _footer_status_flow(label_color: str) -> str:
     def pair(code: str, tip: str, value: str, on: bool) -> str:
         value_color = "#90EE90" if on else label_color
         title = html.escape(tip, quote=True)
+        # One inline-block per indicator: a browser moves it to the next line
+        # whole instead of cutting it where a floated item leaves a short line.
         return (
+            f"{_FLOW_BOX}"
             f"<span style='{font} color:{label_color};' title='{title}'>{code}:&nbsp;</span>"
             f"<span style='{font} color:{value_color};' title='{title}'>"
-            f"{_nb_text(html.escape(value.upper()))}</span>"
+            f"{_nb_text(html.escape(value.upper()))}</span></span>"
         )
 
+    # The outer inline-block keeps the two together on a line of their own
+    # rather than one trailing after the buttons and one below.
     return (
-        pair("ASPR", "Aliniant Smart Pixel Reporting for the mail you send",
-             "Active" if active else "Not Active", active)
+        _FLOW_BOX
+        + pair("ASPR", "Aliniant Smart Pixel Reporting for the mail you send",
+               "Active" if active else "Not Active", active)
         + f"&nbsp;&nbsp;&nbsp;{_FLOW_BREAK}"
         + pair("RN", "ReadNotify choice on your most recent send", category or "Off", bool(category))
+        + "</span>"
     )
 
 
@@ -5149,8 +5258,10 @@ class HTMLReportGenerator:
                 f"font-family:{AES_STRIP_FONT}; font-size:10px; font-weight:bold; "
                 f"letter-spacing:0; color:{fg};"
             )
+            # inline-block is for browsers: the chip stays in one piece.
             return (
-                f"<a href='{href}' title='{title}' style='{look} text-decoration:none;'>"
+                f"<a href='{href}' title='{title}' "
+                f"style='{look} text-decoration:none; display:inline-block;'>"
                 f"<span style='{look} background:{bg}; "
                 f"text-decoration:none;'>{_chip_link_label(code)}</span></a>"
             )
@@ -5220,11 +5331,17 @@ class HTMLReportGenerator:
         gap = f"<span style='font-size:10px;'>&nbsp;&nbsp;&nbsp;&nbsp;{_FLOW_BREAK}</span>"
         label = (
             f"<span style='font-family:{AES_STRIP_FONT}; font-size:9px; font-weight:bold; "
-            f"letter-spacing:1.5px; color:{label_color};' "
+            f"letter-spacing:1.5px; color:{label_color}; display:inline-block;' "
             f"title='Quick Actions for this sender'>QUICK&nbsp;ACTIONS</span>"
         )
-        run = [label] + [chip(url, code, bg, fg, tip) for code, url, bg, fg, tip in planned]
-        run.append(_footer_status_flow(label_color))
+        # The buttons share an inline-block: a browser keeps all of them on one
+        # line while they fit, instead of leaving one or two behind the label.
+        chips = gap.join(chip(url, code, bg, fg, tip) for code, url, bg, fg, tip in planned)
+        run = [
+            label,
+            f"{_FLOW_BOX}{chips}</span>",
+            _footer_status_flow(label_color),
+        ]
         return gap.join(run)
 
     def _calculate_domain_age(self, creation_date: str) -> Optional[int]:
@@ -6370,7 +6487,10 @@ common in Outlook-generated tracking pixels. They are not remote URLs but still 
             AES_STRIP_BG,
         )
         summary_line1 = flow_separators(summary_line1, color=AES_STRIP_TEXT, weight="bold")
-        summary_line2 = flow_separators(summary_line2, color=AES_STRIP_MUTED, weight="normal")
+        # The sender and location labels can each be wider than a phone screen.
+        summary_line2 = flow_separators(
+            summary_line2, color=AES_STRIP_MUTED, weight="normal", soft=True
+        )
         # A 1px cell. Outlook drops a div border, so the line has to be the
         # cell background. Inset 16px, same width between every row.
         mark = _footer_mark_html()
@@ -6441,7 +6561,10 @@ common in Outlook-generated tracking pixels. They are not remote URLs but still 
             f"<tr>"
             f"{logo_cell}"
             f"{letters_cell}"
-            + _footer_flow_row(summary_line1, right_top, max(0, side_w - logo_col), "2px 2px")
+            + _footer_flow_row(
+                summary_line1, right_top, max(0, side_w - logo_col), "2px 2px",
+                text_px=_flow_text_px(summary_line1, 12, bold=True), right_w=side_w,
+            )
             + f"</tr>"
             f"{rule_row}"
             f"<tr>"
@@ -6454,7 +6577,11 @@ common in Outlook-generated tracking pixels. They are not remote URLs but still 
             f"<tr>"
             # +3: Word draws the copyright line about 3px wider than the font
             # metrics predict; without it this row sat 1.5px left of the others.
-            + _footer_flow_row(quick_actions, right_copy, max(0, copy_px + 3 - logo_col), "0px 2px")
+            + _footer_flow_row(
+                quick_actions, right_copy, max(0, copy_px + 3 - logo_col), "0px 2px",
+                # Measured as 10px bold, plus the letter-spacing on the labels.
+                text_px=_flow_text_px(quick_actions, 10, bold=True) + 40, right_w=copy_px + 3,
+            )
             + f"</tr>"
             f"</table>"
         )

@@ -152,11 +152,25 @@ def test_flow_separators_break_only_after_dots():
     assert "Links:&nbsp;<font" in out and "12&nbsp;OK" in out
     assert "vertical-align" not in out and "line-height" not in out
     assert 'href="x"' in out                                     # tags and attributes untouched
-    assert "&#9679;</span> <span" in out                         # the only plain space is after a dot
+    assert "&#9679;</span></span> <span" in out                  # the only plain space is after a dot
+    assert out.count(" <span style='display:inline-block;'>") == 2   # a label and its dot move together
+    assert "<wbr>" not in out                                    # line 1 holds the heading VBA looks for
 
 
-def test_strip_has_no_fixed_width_content(monkeypatch):
-    """Nothing but the logo may pin the strip's width, or a narrow window cuts it off."""
+def test_long_host_names_break_at_their_dots_on_a_phone():
+    host = "DU2PR03CU002.outbound.protection.outlook.com"
+    out = gh.flow_separators(
+        f"Sender IP 2a01:111:f403:c200::3 {host} | Dublin, IE", color="#d5dee4", weight="normal", soft=True,
+    )
+    box = "<span style='display:inline-block;'>"
+    assert f"{box}DU2PR03CU002.<wbr>outbound.<wbr>protection.<wbr>outlook.<wbr>com&nbsp;" in out
+    assert out.index("&#9679;") < out.index("</span>", out.index("outlook."))   # the dot stays with the host
+    assert "Sender&nbsp;<wbr>IP&nbsp;<wbr>" in out               # a space may break, but only in a browser
+    assert "Dublin,&nbsp;<wbr>IE" in out
+    assert "2a01:<wbr>111:<wbr>f403:<wbr>c200::<wbr>3" in out
+
+
+def _strip_rows(monkeypatch):
     cls = next(v for v in vars(gh).values() if isinstance(v, type) and "_build_html" in vars(v))
     obj = object.__new__(cls)
     for name in ("_write_risk_report_file", "_write_full_scan_report_file", "_build_full_details_html"):
@@ -169,8 +183,29 @@ def test_strip_has_no_fixed_width_content(monkeypatch):
         "summary_line2_html": "Sender IP 203.0.113.9 | Testville | {{AES_FULLSCAN}}",
         "sender_email": "someone@example.org", "sender_domain": "example.org", "guri": "T",
     }, "compact")
+    return page[page.index("aes-footer-start"):]
+
+
+def test_side_items_float_without_the_align_attribute(monkeypatch):
+    """Outlook for Android deletes align from tables (BUG-042), so CSS has to carry the float."""
     import re
-    rows = page[page.index("aes-footer-start"):]
+    rows = _strip_rows(monkeypatch)
+    floated = re.findall(r"<table[^>]* align='(left|right)'[^>]*>", rows)
+    assert floated.count("right") == 4 and floated.count("left") == 2    # quip, AURA + its chip, copyright; spacers
+    for tag in re.findall(r"<table[^>]* align='(?:left|right)'[^>]*>", rows):
+        side = re.search(r"align='(left|right)'", tag).group(1)
+        assert f"float:{side};" in tag
+    assert "Aliniant&nbsp;AES&nbsp;Scan&nbsp;Result" in rows      # the heading VBA finds the footer by
+    # Word obeys max-width on a table when it knows the unit, and would drop the desktop spacer.
+    assert not re.search(r"max-width:0(px)?;", rows)
+    assert "max-width:0vw; max-width:calc(" in rows
+    assert "<!--[if" not in rows                                  # IMAP stores strip comments
+
+
+def test_strip_has_no_fixed_width_content(monkeypatch):
+    """Nothing but the logo may pin the strip's width, or a narrow window cuts it off."""
+    import re
+    rows = _strip_rows(monkeypatch)
     assert "nowrap" not in rows
     widths = [int(w) for w in re.findall(r"<td[^>]* width='([0-9]+)'", rows)]
     assert max(widths) <= 78                                      # logo cell and the AURA chip only

@@ -33,6 +33,30 @@ Use this for **bugs and regressions**, not day-to-day build notes (`WORKLOG.md`)
 
 ## Open
 
+### BUG-043 — `tests/test_guri_import.py` stops pytest from collecting the tests folder
+
+- **Severity:** S4
+- **Area:** GURI / tests
+- **Status:** open
+- **Reported:** 2026-12-18
+- **Summary:** The file is a script, not a test module: it opens the live GURI database at import and calls `sys.exit(1)` when that fails. On this PC it fails with `pg_config is required when db_type is 'postgres'`, so `pytest tests` ends with `INTERNALERROR ... SystemExit: 1` and "no tests ran". Whether the missing `pg_config` is itself a fault or just this PC's database setting has not been looked at.
+- **Repro:** `.venv\Scripts\python.exe -m pytest tests -q`.
+- **Expected / actual:** The other tests run and this one reports a failure or a skip / the whole run aborts during collection.
+- **Workaround:** `pytest tests --ignore=tests/test_guri_import.py` (134 passed on 1.8.20).
+
+### BUG-042 — Footer strip falls apart in Outlook for Android
+
+- **Severity:** S3
+- **Area:** AES
+- **Status:** fixed (pending check on the phone)
+- **Reported:** 2026-12-18
+- **Summary:** User screenshot from Outlook on an Android foldable (about 780 px wide): the quip, the AURA chip and the copyright line each sat on a line of their own at the left above their row, the faint A/E/S letters bunched at the top of the strip, and "ASPR / RN" dropped under the buttons. Cause: Outlook for Android deletes the `align` attribute from `<table>` ([hteumeuleu/email-bugs#111](https://github.com/hteumeuleu/email-bugs/issues/111)), and that attribute was the only thing floating the right-hand items and the spacer that mirrors them. The letters bunch because a browser does not stretch the nested letters table down a rowspan cell the way Word does.
+- **Repro:** Open any mail scanned on 1.8.0 to 1.8.19 in Outlook for Android. On a PC: render the footer in Edge with `align` removed from every table.
+- **Expected / actual:** Each row centred with its side item at the right, letters beside their rows / side items stacked at the left, letters at the top.
+- **Workaround:** none on the phone; desktop Outlook is not affected.
+- **Fixed in:** 1.8.20 (`aes/geolocate_headers.py`): CSS `float` beside each `align`, plus browser-only wrapping rules. No VBA change. Mails scanned earlier keep the old footer until rescanned.
+- **Not verified:** on the Outlook for Android app itself. Checked in Edge with the app's documented limits applied (table `align` removed, `calc()` and `overflow-wrap` dropped, `word-wrap:break-word` forced) at 344 to 780 px, and in Word's engine at 500 to 1400 px, where the before and after pictures match apart from a one-pixel shift of two letters in the host name. Close once a rescanned mail looks right on the phone.
+
 ### BUG-041 — Norton mail shield certificate prompts block Outlook from exiting
 
 - **Severity:** S2

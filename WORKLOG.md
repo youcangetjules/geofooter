@@ -13,6 +13,14 @@ Append an entry **whenever meaningful code or project-doc changes are made**. Ne
 
 ---
 
+### 2026-12-18 — 1.8.21: **Commit the reply-need detection left in the working tree (1.8.21)**
+
+- What: `guri/action_detector.py` and `tests/test_action_detector.py`, last edited 2026-09-30 and never committed. The user asked for everything outstanding to be committed.
+- `analyse_reply_need` replaces "any `?` means reply": `strip_quoted_history` (only what this sender wrote), `looks_like_bulk_mail` (no-reply local parts, unsubscribe furniture), `classify_question` (direct / personal / open / rhetorical / courtesy), a 0-100 confidence with a threshold of 40, Cc damped to 60%. RSVP, approve and review wording no longer count on bulk mail. `DetectedMail` gains `reply_confidence`, `bulk`, `questions`.
+- Added today: a `test_reply_need_cases` wrapper so pytest runs the 13 cases (it was a script only).
+- Checked: 13/13 cases and the unit checks pass; 135 pass with `--ignore=tests/test_guri_import.py`. Not checked: the GURI window itself.
+- Follow-up: none.
+
 ### 2026-12-18 — 1.8.20: **Footer strip keeps its layout in Outlook for Android (1.8.20)**
 
 - Symptom (user screenshot, Android foldable, about 780 px): quip, AURA chip and copyright each on their own line at the left; A/E/S bunched at the top; rows wrapping to three lines; "ASPR / RN" under the buttons. Logged as BUG-042.

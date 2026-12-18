@@ -67,11 +67,152 @@ REPLY_PATTERNS = [
     r"\blooking\s+forward\s+to\s+(?:your\s+)?(?:reply|response)\b",
     r"\bawaiting\s+(?:your\s+)?(?:reply|response|feedback)\b",
     r"\bcan\s+you\s+(?:please\s+)?(?:confirm|advise|let\s+me\s+know)\b",
-    r"\bplease\s+(?:confirm|advise|advise|respond)\b",
-    r"\blet\s+me\s+know\b",
-    r"\bneed\s+(?:your\s+)?(?:input|feedback|thoughts)\b",
+    r"\bplease\s+(?:confirm|advise|respond)\b",
+    # "let me know" only counts when it points at something specific. Bare
+    # "let me know if you have any questions" is a sign-off, not a request.
+    r"\blet\s+me\s+know\s+(?:if\s+(?:that|this|the|you'?d|you\s+(?:can|could|want|prefer|agree))"
+    r"|when|what|which|whether|who|where|how|your|by\b|asap|either\s+way|once)\b",
+    r"\bneed\s+(?:your\s+)?(?:input|feedback|thoughts|steer|sign[\s-]?off)\b",
     r"\bwaiting\s+on\s+you\b",
+    r"\bover\s+to\s+you\b",
+    r"\bcould\s+you\s+(?:please\s+)?\w+",
+    r"\bwould\s+you\s+mind\b",
+    r"\bchase\s+up\b",
 ]
+
+# Senders that never want a human reply. Matched against the address localpart.
+NOREPLY_LOCALPART_CUES = (
+    "no-reply",
+    "noreply",
+    "no_reply",
+    "donotreply",
+    "do-not-reply",
+    "do_not_reply",
+    "notification",
+    "notifications",
+    "notify",
+    "alert",
+    "alerts",
+    "mailer",
+    "mailer-daemon",
+    "bounce",
+    "bounces",
+    "postmaster",
+    "newsletter",
+    "newsletters",
+    "marketing",
+    "campaign",
+    "campaigns",
+    "mailout",
+    "broadcast",
+    "digest",
+    "automated",
+    "autoreply",
+    "auto-reply",
+)
+
+# Body furniture that marks a message as bulk/automated rather than personal.
+BULK_BODY_PATTERNS = [
+    r"\bunsubscribe\b",
+    r"\bmanage\s+(?:your\s+)?(?:email\s+)?preferences\b",
+    r"\bemail\s+preferences\b",
+    r"\bupdate\s+your\s+(?:subscription|preferences)\b",
+    r"\bview\s+(?:this\s+)?(?:email\s+)?in\s+(?:your\s+)?browser\b",
+    r"\byou(?:'re|\s+are)\s+receiving\s+this\b",
+    r"\byou\s+(?:are\s+)?received?\s+this\s+(?:email|message)\s+because\b",
+    r"\bthis\s+(?:is\s+an?\s+)?automated\s+(?:message|email|response|notification|reply)\b",
+    r"\b(?:please\s+)?do\s+not\s+reply\s+to\s+this\b",
+    r"\bthis\s+(?:mailbox|inbox|address)\s+is\s+not\s+monitored\b",
+    r"\ball\s+rights\s+reserved\b",
+    r"\bopt[\s-]?out\b",
+    r"\bprivacy\s+policy\b",
+    r"\bsent\s+(?:to\s+you\s+)?by\s+.{0,40}\bon\s+behalf\s+of\b",
+]
+
+# Questions that are advertising copy, not a request aimed at the reader.
+RHETORICAL_QUESTION_PATTERNS = [
+    r"^(?:did|do)\s+you\s+know\b",
+    r"^(?:want|wanna|fancy|ready|keen|curious|tired|struggling|looking)\b",
+    r"^(?:why\s+not|how\s+about|what\s+if|ever\s+wondered?|guess\s+what)\b",
+    r"^(?:need|got|have|fancy)\s+(?:a|an|some|more|your)\b",
+    r"^(?:interested|keen)\s+in\b",
+    r"^(?:is|are|was|were)\s+(?:it|this|that|there)\b",
+    r"\bwould\s+you\s+like\s+to\s+(?:learn|know|see|discover|save|try|join|book|explore)\b",
+    r"\bcan\s+we\s+(?:help|assist|show|interest|tempt)\s+you\b",
+    r"\bhow\s+(?:much|many)\s+(?:could|can|would)\s+you\s+save\b",
+    r"\bwhy\s+pay\b",
+    r"\bsound\s+good\b",
+    r"\blooking\s+for\s+(?:a|an|the|your|new|more)\b",
+    r"\bare\s+you\s+(?:ready|prepared|missing|still|struggling|sitting)\b",
+    r"\bwhat\s+(?:are|were)\s+you\s+waiting\s+for\b",
+    r"\bneed\s+help\s+with\b",
+]
+
+# Polite sign-offs. These look like requests but ask for nothing.
+COURTESY_CLOSING_PATTERNS = [
+    r"\b(?:if|should)\s+you\s+(?:have|need|require)\s+any\b",
+    r"\bfor\s+any\s+(?:questions|queries|concerns|issues|further\s+information)\b",
+    r"\blet\s+(?:me|us)\s+know\s+if\s+you\s+(?:have|need|require|would\s+like)\b",
+    r"\bfeel\s+free\s+to\s+(?:contact|reach|call|email|ask|get\s+in\s+touch)\b",
+    r"\bdo(?:\s+not|n'?t)\s+hesitate\s+to\b",
+    r"\bhappy\s+to\s+(?:help|discuss|assist|answer)\b",
+    r"\bplease\s+(?:contact|call|email|phone)\s+(?:us|me|our)\b",
+    r"\bwe(?:'re|\s+are)\s+(?:here|always\s+here)\s+to\s+help\b",
+    r"\bthanks?\s+(?:in\s+advance|again)\b",
+    r"\bany\s+questions[,\s]",
+]
+
+# Phrases that are a genuine, specific ask directed at the reader.
+DIRECT_ASK_PATTERNS = [
+    r"\b(?:could|can|would|will)\s+you\s+(?:please\s+)?(?!like\s+to\s+(?:learn|know|see|discover|save))\w+",
+    r"\bare\s+you\s+(?:able|free|available|ok|okay|happy|around)\b",
+    r"\bdo\s+you\s+(?:have|want|need|know|think|mind|agree)\b",
+    r"\bdid\s+you\s+(?:get|receive|see|send|manage|have|speak|action)\b",
+    r"\bhave\s+you\s+(?:had|got|been|sent|seen|managed|spoken|received)\b",
+    r"\bwhen\s+(?:can|will|would|do|are|is)\s+(?:you|we|this|that|it)\b",
+    r"\bwhat(?:'s|\s+is|\s+are)\s+your\b",
+    r"\bany\s+(?:update|news|thoughts|chance|progress|objection|comments?)\b",
+    r"\bplease\s+(?:confirm|advise|send|provide|complete|return|review|sign|approve|"
+    r"arrange|book|forward|share|check|fill|submit|respond|reply)\b",
+    r"\b(?:i|we)\s+(?:need|require)\s+(?:you|your)\b",
+    r"\b(?:i'?d|i\s+would|we'?d|we\s+would)\s+(?:be\s+)?(?:grateful|appreciate)\b",
+    r"\bcould\s+(?:i|we)\s+(?:get|have|ask|grab|borrow)\b",
+    r"\bwould\s+you\s+mind\b",
+    r"\bshall\s+we\b",
+    r"\bawaiting\s+your\b",
+    r"\byour\s+(?:input|feedback|thoughts|views?|steer|sign[\s-]?off|approval|"
+    r"response|reply|confirmation|availability)\b",
+    r"\bcan\s+(?:we|you)\s+(?:meet|discuss|arrange|schedule|catch\s+up|talk|call)\b",
+    r"\blet\s+(?:me|us)\s+have\b",
+    r"\bget\s+back\s+to\s+(?:me|us)\b",
+    r"\bcome\s+back\s+to\s+(?:me|us)\b",
+    r"\baction(?:ed)?\s+(?:by|before)\b",
+]
+
+# Start of a quoted reply chain - everything after is someone else's old mail.
+HISTORY_MARKER_RE = re.compile(
+    r"^\s*(?:"
+    r"-{2,}\s*original\s+message\s*-{2,}"
+    r"|_{10,}"
+    r"|-{10,}"
+    r"|on\s+.{3,80}\s+wrote:"
+    r"|from:\s*.+"
+    r"|\*?from:\*?\s*.+"
+    r")\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+# Legal footers / signatures that should not contribute action language.
+DISCLAIMER_MARKER_RE = re.compile(
+    r"^\s*(?:"
+    r"this\s+(?:e-?mail|message)\s+(?:and\s+any\s+attachments\s+)?(?:is|are|may\s+be)\b"
+    r"|sent\s+from\s+my\s+\w+"
+    r"|confidentiality\s+notice"
+    r"|the\s+information\s+(?:contained\s+)?in\s+this\s+e-?mail"
+    r"|disclaimer\s*:"
+    r")",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 APPROVE_PATTERNS = [
     r"\bplease\s+approve\b",
@@ -125,13 +266,14 @@ def highlight_action_html(text: str) -> str:
     for pat in ACTION_HIGHLIGHT_PATTERNS:
         for m in re.finditer(pat, raw, re.IGNORECASE):
             matches.append((m.start(), m.end()))
-    # Also highlight standalone question marks in subject-like short lines
-    for m in re.finditer(r"[^\n?]{0,80}\?", raw):
-        q = raw.rfind("?", m.start(), m.end() + 1)
-        if q >= 0:
-            # highlight the question clause (last 60 chars up to ?)
-            start = max(m.start(), q - 60)
-            matches.append((start, q + 1))
+    # Highlight questions only when they actually ask the reader something,
+    # otherwise every marketing "Ready to save?" lights up the preview.
+    for m in re.finditer(r"[^\n?]{0,160}\?", raw):
+        clause = m.group(0).strip()
+        if not clause:
+            continue
+        if classify_question(clause) in ("direct", "personal"):
+            matches.append((m.start(), m.end()))
 
     if not matches:
         return (
@@ -177,6 +319,9 @@ class DetectedMail:
     reasons: List[str] = field(default_factory=list)
     status: str = "—"
     deadlines: List[Dict[str, Any]] = field(default_factory=list)
+    reply_confidence: int = 0
+    bulk: bool = False
+    questions: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -187,6 +332,9 @@ class DetectedMail:
             "reasons": list(self.reasons),
             "status": self.status,
             "deadlines": [dict(d) for d in self.deadlines],
+            "reply_confidence": self.reply_confidence,
+            "bulk": self.bulk,
+            "questions": list(self.questions),
         }
 
 
@@ -218,6 +366,230 @@ def _any_match(patterns: Sequence[str], text: str) -> Optional[str]:
         if re.search(pat, text, re.IGNORECASE):
             return pat
     return None
+
+
+# --------------------------------------------------------------------------- #
+# Reply-need analysis
+# --------------------------------------------------------------------------- #
+
+def sender_address(sender: str) -> str:
+    """The bare address out of a display name / address pair."""
+    raw = (sender or "").strip()
+    m = re.search(r"<([^>]+)>", raw)
+    if m:
+        return m.group(1).strip().lower()
+    if "@" in raw:
+        return raw.strip("<>\"' ").lower()
+    return ""
+
+
+def strip_quoted_history(body: str) -> str:
+    """Only the part of the body this sender actually wrote.
+
+    Reply chains repeat every earlier message, so an old "could you confirm?"
+    would otherwise re-trigger on every message in the thread forever.
+    """
+    text = body or ""
+    if not text.strip():
+        return ""
+
+    cut = len(text)
+    m = HISTORY_MARKER_RE.search(text)
+    if m:
+        cut = min(cut, m.start())
+    m = DISCLAIMER_MARKER_RE.search(text)
+    if m:
+        cut = min(cut, m.start())
+    head = text[:cut]
+
+    # Drop any residual ">" quote lines.
+    kept = [ln for ln in head.splitlines() if not ln.lstrip().startswith(">")]
+    return "\n".join(kept).strip()
+
+
+def looks_like_bulk_mail(sender: str, subject: str, body: str) -> tuple:
+    """(is_bulk, reason) for newsletters, alerts and other no-reply traffic."""
+    addr = sender_address(sender)
+    local = addr.split("@", 1)[0] if "@" in addr else ""
+    for cue in NOREPLY_LOCALPART_CUES:
+        if cue in local:
+            return True, f"Automated sender ({addr or sender})"
+
+    blob = f"{subject or ''}\n{body or ''}"
+    hits = [p for p in BULK_BODY_PATTERNS if re.search(p, blob, re.IGNORECASE)]
+    if len(hits) >= 2:
+        return True, "Bulk mail furniture (unsubscribe / preferences / disclaimer)"
+    if re.search(r"\bunsubscribe\b", blob, re.IGNORECASE):
+        return True, "Bulk mail (unsubscribe link)"
+    if re.search(r"\b(?:please\s+)?do\s+not\s+reply\s+to\s+this\b", blob, re.IGNORECASE):
+        return True, "Sender states replies are not read"
+    return False, ""
+
+
+def question_clauses(text: str, *, limit: int = 40) -> List[str]:
+    """The clause preceding each '?', so questions can be judged individually."""
+    out: List[str] = []
+    for m in re.finditer(r"\?", text or ""):
+        start = max(
+            text.rfind(".", 0, m.start()),
+            text.rfind("!", 0, m.start()),
+            text.rfind("?", 0, m.start()),
+            text.rfind("\n", 0, m.start()),
+            text.rfind(";", 0, m.start()),
+        )
+        clause = text[start + 1 : m.start() + 1].strip()
+        clause = re.sub(r"\s+", " ", clause)
+        if clause and len(clause) > 2:
+            out.append(clause)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def classify_question(clause: str) -> str:
+    """One of: direct | personal | open | rhetorical | courtesy."""
+    text = (clause or "").strip()
+    if not text:
+        return "rhetorical"
+    if _any_match(COURTESY_CLOSING_PATTERNS, text):
+        return "courtesy"
+    if _any_match(RHETORICAL_QUESTION_PATTERNS, text):
+        return "rhetorical"
+    if _any_match(DIRECT_ASK_PATTERNS, text):
+        return "direct"
+    if re.search(r"\b(?:you|your|you're|yours)\b", text, re.IGNORECASE):
+        return "personal"
+    return "open"
+
+
+@dataclass
+class ReplyAnalysis:
+    """Why (or why not) a message looks like it wants a response."""
+
+    needs_reply: bool = False
+    confidence: int = 0  # 0-100
+    bulk: bool = False
+    reasons: List[str] = field(default_factory=list)
+    questions: List[str] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "needs_reply": self.needs_reply,
+            "confidence": self.confidence,
+            "bulk": self.bulk,
+            "reasons": list(self.reasons),
+            "questions": list(self.questions),
+        }
+
+
+# A reply action needs at least this much confidence.
+REPLY_CONFIDENCE_THRESHOLD = 40
+
+
+def analyse_reply_need(
+    subject: str,
+    body: str,
+    *,
+    sender: str = "",
+    recipient_role: str = "to",
+    is_meeting_request: bool = False,
+) -> ReplyAnalysis:
+    """Decide whether a message actually asks the reader for something.
+
+    A question mark on its own means very little - marketing copy is full of
+    them and so is every "any questions?" sign-off. What matters is whether
+    somebody put a specific request to *this reader*, in text *this sender*
+    wrote, in a message a human is expected to answer.
+    """
+    subject = subject or ""
+    # A bare forward strips to nothing; fall back so it is still assessed.
+    fresh_body = strip_quoted_history(body or "") or (body or "")
+    blob = f"{subject}\n{fresh_body}"
+
+    analysis = ReplyAnalysis()
+    bulk, bulk_reason = looks_like_bulk_mail(sender, subject, body or "")
+    analysis.bulk = bulk
+    if bulk:
+        analysis.reasons.append(bulk_reason)
+
+    confidence = 0
+
+    # Explicit request language, validated clause-by-clause so a courtesy
+    # sign-off in the same mail cannot carry the whole verdict.
+    for pat in REPLY_PATTERNS:
+        for m in re.finditer(pat, blob, re.IGNORECASE):
+            line_start = blob.rfind("\n", 0, m.start()) + 1
+            line_end = blob.find("\n", m.end())
+            line = blob[line_start : line_end if line_end > 0 else len(blob)]
+            if _any_match(COURTESY_CLOSING_PATTERNS, line):
+                continue
+            confidence += 30
+            analysis.reasons.append(f"Request language: \u201c{m.group(0).strip()}\u201d")
+            break
+        if confidence >= 60:
+            break
+
+    # Direct asks phrased without a question mark ("please confirm by Friday").
+    ask = _any_match(DIRECT_ASK_PATTERNS, blob)
+    if ask:
+        for m in re.finditer(ask, blob, re.IGNORECASE):
+            line_start = blob.rfind("\n", 0, m.start()) + 1
+            line_end = blob.find("\n", m.end())
+            line = blob[line_start : line_end if line_end > 0 else len(blob)]
+            if not _any_match(COURTESY_CLOSING_PATTERNS, line):
+                confidence += 25
+                analysis.reasons.append(f"Direct ask: \u201c{m.group(0).strip()}\u201d")
+            break
+
+    # Now weigh the questions themselves.
+    subject_qs = question_clauses(subject)
+    body_qs = question_clauses(fresh_body)
+    counts = {"direct": 0, "personal": 0, "open": 0, "rhetorical": 0, "courtesy": 0}
+    for clause in subject_qs + body_qs:
+        kind = classify_question(clause)
+        counts[kind] += 1
+        if kind in ("direct", "personal"):
+            analysis.questions.append(clause[:160])
+
+    if counts["direct"]:
+        confidence += 40 if counts["direct"] == 1 else 50
+        analysis.reasons.append(
+            f"{counts['direct']} question(s) asking you directly"
+        )
+    elif counts["personal"]:
+        confidence += 22 if counts["personal"] == 1 else 30
+        analysis.reasons.append(
+            f"{counts['personal']} question(s) addressed to you"
+        )
+    elif counts["open"] >= 2 and not bulk:
+        confidence += 12
+        analysis.reasons.append("Several open questions in the message")
+
+    if counts["rhetorical"] and not counts["direct"] and not counts["personal"]:
+        analysis.reasons.append(
+            f"{counts['rhetorical']} question(s) look like marketing copy"
+        )
+    if counts["courtesy"] and not counts["direct"]:
+        analysis.reasons.append("\u201cAny questions?\u201d sign-off only")
+
+    if is_meeting_request:
+        confidence += 35
+        analysis.reasons.append("Meeting request awaiting your response")
+
+    if recipient_role == "cc":
+        confidence = int(confidence * 0.6)
+        analysis.reasons.append("On Cc, not addressed directly")
+
+    if bulk:
+        # Automated senders do occasionally carry a real instruction ("confirm
+        # your address"), so damp rather than veto - but never on questions alone.
+        confidence = min(confidence, 35) if (counts["direct"] or ask) else 0
+
+    analysis.confidence = max(0, min(100, confidence))
+    analysis.needs_reply = analysis.confidence >= REPLY_CONFIDENCE_THRESHOLD
+    if not analysis.reasons:
+        analysis.reasons.append("No request language found")
+    return analysis
 
 
 def _parse_deadline_label(label: str, *, now: Optional[datetime] = None) -> Optional[str]:
@@ -394,10 +766,22 @@ def detect_mail_actions(
     }
     subject = mail.subject or ""
     body = mail.body_preview or ""
-    blob = f"{subject}\n{body}"
+    # Match action language only against what this sender wrote. Quoted reply
+    # chains otherwise re-trigger every old request on every message.
+    fresh_body = strip_quoted_history(body) or body
+    blob = f"{subject}\n{fresh_body}"
     score = 0
     actions: List[str] = []
     reasons: List[str] = []
+
+    reply_analysis = analyse_reply_need(
+        subject,
+        body,
+        sender=mail.sender,
+        recipient_role=mail.recipient_role,
+        is_meeting_request=bool(mail.is_meeting_request),
+    )
+    is_bulk = reply_analysis.bulk
 
     domain = _sender_domain(mail.sender)
     if sender_matches_important_domain(mail.sender, domains):
@@ -432,23 +816,32 @@ def detect_mail_actions(
         actions.append("rsvp")
         reasons.append("Meeting request")
 
-    if _any_match(RSVP_PATTERNS, blob):
+    # A webinar blast says "you're invited" too, so invitation wording only
+    # counts as an RSVP when it is not bulk mail.
+    if _any_match(RSVP_PATTERNS, blob) and not is_bulk:
         if "rsvp" not in actions:
             actions.append("rsvp")
         score += 12
         reasons.append("RSVP / invitation language")
 
-    if _any_match(APPROVE_PATTERNS, blob):
+    if _any_match(APPROVE_PATTERNS, blob) and not is_bulk:
         actions.append("approve")
         score += 18
         reasons.append("Approval / signature requested")
 
-    if _any_match(REPLY_PATTERNS, blob):
+    if reply_analysis.needs_reply:
         actions.append("reply")
-        score += 14
-        reasons.append("Reply / response requested")
+        score += 8 + reply_analysis.confidence // 8
+        reasons.extend(reply_analysis.reasons[:3])
+    elif reply_analysis.reasons:
+        # Keep the negative verdict visible so the preview can explain itself.
+        reasons.append(f"No reply needed: {reply_analysis.reasons[0]}")
 
-    if _any_match(REVIEW_PATTERNS, blob):
+    if is_bulk:
+        score = max(0, score - 10)
+        reasons.append("Bulk / automated mail")
+
+    if _any_match(REVIEW_PATTERNS, blob) and not is_bulk:
         actions.append("review")
         score += 12
         reasons.append("Review / action required")
@@ -477,13 +870,6 @@ def detect_mail_actions(
             reasons.append("Learned deadline cue")
         else:
             reasons.append("Urgency / deadline language")
-
-    # Subject question or multiple body questions → likely needs reply
-    if QUESTION_RE.search(subject) or len(QUESTION_RE.findall(body)) >= 2:
-        if "reply" not in actions:
-            actions.append("reply")
-        score += 8
-        reasons.append("Question(s) directed at you")
 
     if mail.recipient_role == "cc":
         # Cc is usually weaker unless explicit action language already found
@@ -520,6 +906,9 @@ def detect_mail_actions(
         actions=uniq_actions,
         reasons=reasons,
         deadlines=deadlines,
+        reply_confidence=reply_analysis.confidence,
+        bulk=reply_analysis.bulk,
+        questions=reply_analysis.questions,
     )
 
 

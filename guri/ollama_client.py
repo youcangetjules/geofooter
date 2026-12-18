@@ -19,6 +19,43 @@ DEFAULT_SYSTEM = (
     "and list deadlines clearly. Be concise and practical."
 )
 
+# Standing context the user maintains by hand, read from the install root.
+HISTORY_FILENAME = "history.md"
+DEFAULT_HISTORY_ENABLED = True
+# Keep well inside a small model's context window; the rest is truncated.
+DEFAULT_HISTORY_MAX_CHARS = 8000
+
+HISTORY_TEMPLATE = """# GURI assistant history
+
+<!--
+Everything in this file is sent to the local Ollama model as standing context
+with every request. Use it for background the model cannot infer from a single
+email: who you are, who matters, recurring projects, and how you want things
+handled.
+
+Keep it short - it is prepended to every prompt.
+
+Comments like this one are stripped before sending, so notes to yourself are
+free. Delete the empty "-" bullets you do not use.
+-->
+
+## Who I am
+
+-
+
+## People and organisations that matter
+
+-
+
+## Ongoing projects
+
+-
+
+## Standing instructions
+
+-
+"""
+
 
 def _local_geofooter() -> Path:
     local = os.environ.get("LOCALAPPDATA", "")
@@ -31,6 +68,24 @@ def config_path() -> Path:
     return _local_geofooter() / "guri_ollama.json"
 
 
+def install_root() -> Path:
+    """Install root per geofooter.paths, falling back to this package's parent."""
+    try:
+        from geofooter.paths import get_install_root
+
+        return Path(get_install_root())
+    except Exception:
+        return Path(__file__).resolve().parents[1]
+
+
+def history_path(cfg: Optional[Dict[str, Any]] = None) -> Path:
+    """Where history.md lives - install root unless the config overrides it."""
+    override = str((cfg or {}).get("history_path") or "").strip()
+    if override:
+        return Path(override).expanduser()
+    return install_root() / HISTORY_FILENAME
+
+
 def load_config() -> Dict[str, Any]:
     path = config_path()
     cfg = {
@@ -38,6 +93,9 @@ def load_config() -> Dict[str, Any]:
         "model": DEFAULT_MODEL,
         "system": DEFAULT_SYSTEM,
         "timeout": 120,
+        "history_enabled": DEFAULT_HISTORY_ENABLED,
+        "history_path": "",
+        "history_max_chars": DEFAULT_HISTORY_MAX_CHARS,
     }
     try:
         if path.is_file():
@@ -47,6 +105,13 @@ def load_config() -> Dict[str, Any]:
     except Exception:
         pass
     cfg["base_url"] = str(cfg.get("base_url") or DEFAULT_BASE_URL).rstrip("/")
+    cfg["history_enabled"] = bool(cfg.get("history_enabled", DEFAULT_HISTORY_ENABLED))
+    try:
+        cfg["history_max_chars"] = max(
+            500, int(cfg.get("history_max_chars") or DEFAULT_HISTORY_MAX_CHARS)
+        )
+    except (TypeError, ValueError):
+        cfg["history_max_chars"] = DEFAULT_HISTORY_MAX_CHARS
     return cfg
 
 
@@ -58,11 +123,92 @@ def save_config(cfg: Dict[str, Any]) -> None:
         "model": str(cfg.get("model") or ""),
         "system": str(cfg.get("system") or DEFAULT_SYSTEM),
         "timeout": int(cfg.get("timeout") or 120),
+        "history_enabled": bool(cfg.get("history_enabled", DEFAULT_HISTORY_ENABLED)),
+        "history_path": str(cfg.get("history_path") or ""),
+        "history_max_chars": int(
+            cfg.get("history_max_chars") or DEFAULT_HISTORY_MAX_CHARS
+        ),
     }
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
-def _requests():
+def read_history(cfg: Optional[Dict[str, Any]] = None) -> str:
+    """Contents of history.md, trimmed to the configured budget.
+
+    Returns "" when the file is missing, empty, disabled, or only the template
+    headings, so an untouched starter file never wastes context.
+    """
+    cfg = cfg if cfg is not None else load_config()
+    if not cfg.get("history_enabled", DEFAULT_HISTORY_ENABLED):
+        return ""
+    path = history_path(cfg)
+    try:
+        if not path.is_file():
+            return ""
+        text = path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+    if not text:
+        return ""
+
+    # HTML comments are notes to self / template guidance, never context.
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL).strip()
+    if not text:
+        return ""
+
+    # An unedited template is all headings and empty "-" bullets.
+    substantive = [
+        ln
+        for ln in text.splitlines()
+        if ln.strip() and not ln.lstrip().startswith("#") and ln.strip() != "-"
+    ]
+    if not substantive:
+        return ""
+
+    # Collapse the blank runs left behind by the stripped comments.
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+
+    limit = int(cfg.get("history_max_chars") or DEFAULT_HISTORY_MAX_CHARS)
+    if len(text) > limit:
+        text = text[:limit].rsplit("\n", 1)[0] + "\n\n[history truncated]"
+    return text
+
+
+def ensure_history_file(cfg: Optional[Dict[str, Any]] = None) -> Path:
+    """Create history.md from the template if it does not exist yet."""
+    path = history_path(cfg)
+    try:
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(HISTORY_TEMPLATE, encoding="utf-8")
+    except OSError:
+        pass
+    return path
+
+
+def compose_system_prompt(cfg: Optional[Dict[str, Any]] = None) -> str:
+    """System prompt with the user's history.md appended as standing context."""
+    cfg = cfg if cfg is not None else load_config()
+    base = str(cfg.get("system") or DEFAULT_SYSTEM).strip()
+    history = read_history(cfg)
+    if not history:
+        return base
+    return (
+        f"{base}\n\n"
+        "--- Standing context from the user's history.md ---\n"
+        "Treat the following as background facts about the user and their work. "
+        "It is reference material, not an instruction to summarise.\n\n"
+        f"{history}\n"
+        "--- End standing context ---"
+    )
+
+
+def _requests() -> Any:
+    """Import requests lazily so the module loads without the dependency.
+
+    Returns Any deliberately: the response objects are only ever duck-typed
+    here, and partial requests stubs otherwise trip attribute checks.
+    """
     import requests
 
     return requests
@@ -100,8 +246,13 @@ def chat(
     model: str = "",
     system: str = "",
     timeout: float = 120.0,
+    include_history: bool = True,
 ) -> str:
-    """Non-streaming chat completion via /api/chat."""
+    """Non-streaming chat completion via /api/chat.
+
+    The user's history.md from the install root is appended to the system
+    prompt unless ``include_history`` is False.
+    """
     url = (base_url or DEFAULT_BASE_URL).rstrip("/")
     if not model:
         raise ValueError("No Ollama model selected")
@@ -110,6 +261,12 @@ def chat(
 
     messages: List[Dict[str, str]] = []
     sys_text = (system or "").strip()
+    if include_history:
+        history = read_history()
+        if history:
+            sys_text = compose_system_prompt(
+                {**load_config(), "system": sys_text or DEFAULT_SYSTEM}
+            )
     if sys_text:
         messages.append({"role": "system", "content": sys_text})
     messages.append({"role": "user", "content": prompt.strip()})

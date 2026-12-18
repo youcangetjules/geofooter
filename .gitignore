@@ -66,5 +66,8 @@ Desktop.ini
 *.swp
 *~
 
+# The user's own standing context for the GURI assistant (guri/ollama_client.py)
+/history.md
+
 # Local temp helpers
 _tmp_*.py

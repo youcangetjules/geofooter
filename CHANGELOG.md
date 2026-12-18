@@ -20,6 +20,10 @@ e.g. `Fix Create-GURI silent insert failure for long document paths`.
 
 ## [Unreleased]
 
+## [1.8.22] — 2026-12-18
+
+- **The GURI assistant's `history.md` works from the published code (BUG-044).** GURI's Settings tab has offered "Send history.md as standing context" since October, but the code behind it had never been committed, so it only worked on the PC it was written on. The file sits in the install root, is yours to edit, and is added to every request to the local Ollama model, up to 8,000 characters, with `<!-- comments -->` left out. It is not tracked by git. Known fault: a starter file made from the earlier template is sent as it stands (BUG-045).
+
 ## [1.8.21] — 2026-12-18
 
 - **GURI only says a mail needs a reply when it asks you for something.** Any question mark used to be enough, so newsletters ("Ready to cut your energy bill?"), "any questions, let me know" sign-offs and old requests quoted further down a thread were all flagged. GURI now reads only what the sender wrote in this message, sets aside no-reply and bulk senders, and tells a request aimed at you from advertising copy and polite closings. When it decides no reply is needed, the reason is shown. Written on 30 September and left uncommitted until now.

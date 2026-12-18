@@ -33,6 +33,17 @@ Use this for **bugs and regressions**, not day-to-day build notes (`WORKLOG.md`)
 
 ## Open
 
+### BUG-045 — An untouched starter `history.md` is sent to the Ollama model as context
+
+- **Severity:** S4
+- **Area:** GURI
+- **Status:** open
+- **Reported:** 2026-12-18
+- **Summary:** `read_history` returns nothing for a file that is only headings and empty bullets, so a starter file costs no context. The `history.md` at this install root was written from an earlier template whose introduction is plain text ("Notes in this file are sent to the local Ollama model..."), not an HTML comment as in the current template. That paragraph counts as content, so the whole unedited file (about 450 characters) is added to the system prompt of every request.
+- **Repro:** `.venv\Scripts\python.exe -c "import guri.ollama_client as o; print(o.read_history())"` prints the template.
+- **Expected / actual:** Empty string for a file nobody has filled in / the template text.
+- **Workaround:** Delete `history.md` and press **Edit history.md** in GURI → Settings to get the current template, or put the introduction inside `<!-- -->`.
+
 ### BUG-043 — `tests/test_guri_import.py` stops pytest from collecting the tests folder
 
 - **Severity:** S4
@@ -482,6 +493,16 @@ Use this for **bugs and regressions**, not day-to-day build notes (`WORKLOG.md`)
 ---
 
 ## Closed
+
+### BUG-044 — GURI's `history.md` setting did nothing in the published code
+
+- **Severity:** S3
+- **Area:** GURI
+- **Status:** fixed
+- **Reported:** 2026-12-18
+- **Summary:** `guri/gui.py` has carried the "Send history.md as standing context" checkbox, its status line and the **Edit history.md** button since `6e3f211` (1.4.14, 2026-10-08). The functions they call (`history_path`, `read_history`, `ensure_history_file`) and the code that adds the file to the prompt were written on 2026-09-30 in `guri/ollama_client.py` and never committed. This PC ran the working-tree copy, so it worked here; a checkout of the repository showed "history.md unavailable", the button raised a warning, the setting was not saved and nothing was sent to the model.
+- **Repro:** `git show 8bc8189:guri/ollama_client.py` has no `read_history`.
+- **Fixed in:** 1.8.22, by committing `guri/ollama_client.py`. `history.md` itself is the user's own notes and is now in `.gitignore`.
 
 ### BUG-021 — Images under cloud/ were corrupted in git by the eol=lf rule
 

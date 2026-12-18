@@ -13,6 +13,15 @@ Append an entry **whenever meaningful code or project-doc changes are made**. Ne
 
 ---
 
+### 2026-12-18 — 1.8.22: **Commit the Ollama history.md support that gui.py already calls (1.8.22)**
+
+- What: `guri/ollama_client.py`, last edited 2026-09-30 and never committed: `history_path`, `read_history`, `ensure_history_file`, `compose_system_prompt`, the three `history_*` config keys, and `chat(include_history=True)`.
+- Why it mattered: `guri/gui.py` has called these since `6e3f211` (2026-10-08), so the repository's GURI had a history setting that could not work (BUG-044, closed by this commit).
+- `.gitignore`: `/history.md`. It holds the user's own notes about people and projects.
+- Checked: missing file and current template give an empty string; a filled-in file is appended between the "Standing context" markers; config keys round-trip through `load_config`. Not checked: a live Ollama request.
+- Found: the `history.md` on this PC is from the earlier template and is sent as it stands (BUG-045, open). The file was left alone.
+- Follow-up: BUG-045.
+
 ### 2026-12-18 — 1.8.21: **Commit the reply-need detection left in the working tree (1.8.21)**
 
 - What: `guri/action_detector.py` and `tests/test_action_detector.py`, last edited 2026-09-30 and never committed. The user asked for everything outstanding to be committed.

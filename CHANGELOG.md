@@ -20,6 +20,10 @@ e.g. `Fix Create-GURI silent insert failure for long document paths`.
 
 ## [Unreleased]
 
+## [1.8.23] — 2026-12-18
+
+- **The log health report counts what scans leave on disk.** `scripts\aes_log_health.py` now lists job scripts, header exports, markers, footer files, risk reports and banners with their number and size, flags the ones that keep growing, and reports scan jobs that were stopped for running past their deadline. Its first run here found about 95 MiB in 16,000 files under `output\` that nothing removes (BUG-046, not fixed).
+
 ## [1.8.22] — 2026-12-18
 
 - **The GURI assistant's `history.md` works from the published code (BUG-044).** GURI's Settings tab has offered "Send history.md as standing context" since October, but the code behind it had never been committed, so it only worked on the PC it was written on. The file sits in the install root, is yours to edit, and is added to every request to the local Ollama model, up to 8,000 characters, with `<!-- comments -->` left out. It is not tracked by git. Known fault: a starter file made from the earlier template is sent as it stands (BUG-045).

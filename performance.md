@@ -70,6 +70,28 @@ Cheap things worth grabbing while the symptom is fresh:
 
 ## Observations
 
+### PERF-004 — A mail open in its own window was left without a footer
+
+- **Impact:** P4
+- **Area:** VBA
+- **Status:** new
+- **Observed:** 2026-12-18 13:04 (once today)
+- **What happened:** "Attendance letter and certificate" was scanned while open. The log says `item busy ... leaving it unfooted`, `footer NOT applied after retry`, and twice `unsaved AES changes left on an open window; close it without saving to keep the original body`. The status line then read "AES footer ready". Seen in the log only; whether the mail got a footer later was not checked.
+- **What else was going on:** 2 commit conflicts and 1 abandoned commit in the same minute.
+- **Evidence:** `VBA_Log.txt` lines 112639-112643, job `aes20261218130329_465`.
+- **Outcome:**
+
+### PERF-003 — Queue tick script could not be written just after the PC woke
+
+- **Impact:** P4
+- **Area:** VBA
+- **Status:** new
+- **Observed:** 2026-12-18 10:17:14 and 10:17:54 (twice, both in the first minute after a 336-minute idle spell)
+- **What happened:** `LaunchDelayedQueueTick: could not write tick script.` while 9 new mails were being queued. Nothing visible to the user: `MaybeDrainQueueIfStale` forced the drain at 10:18:42, about 90 seconds later than a tick would have.
+- **What else was going on:** new mail arriving on several accounts at once after wake; automatic footer writes paused for 120 s.
+- **Evidence:** `VBA_Log.txt` lines 111766 and 111805; `aes_log_health.py` "Tick script write failures 2". Why the write to `%LOCALAPPDATA%\GeoFooter\aes_queue_tick.vbs` failed is not known.
+- **Outcome:**
+
 ### PERF-002 — Outlook unresponsive / very slow (evening session)
 
 - **Impact:** P2

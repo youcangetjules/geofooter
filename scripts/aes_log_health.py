@@ -37,6 +37,7 @@ PATTERNS: list[tuple[str, str, str]] = [
     ("dup_footer", "HEALTH | footer count is", "Messages not carrying exactly one footer"),
     ("collapse", "footers found; collapsing", "Duplicate footers collapsed"),
     ("mark_fail", "HEALTH | scanned mark not saved", "Scanned mark failed to save"),
+    ("job_timeout", "passed its", "Scan jobs killed for passing their deadline"),
     ("onscreen", "item is on screen; deferring", "Footers deferred (message on screen)"),
     ("storm", "HEALTH | commit conflict storm", "Conflict storms detected"),
     ("backlog", "HEALTH | queue backlog", "Queue backlog warnings"),
@@ -172,7 +173,15 @@ def summarise(rows: list[tuple[datetime, str, str]]) -> None:
             print(f"  {hits:>3}x  {safe(subject)}")
         print()
 
-    verdict(counts, stall_ms, queue_sizes)
+    rows = scan_artifacts()
+    if rows:
+        print("Scan artifacts on disk")
+        for label, count, mib, over in rows:
+            flag = "  <-- growing" if over else ""
+            print(f"  {label:<20} {count:>6} files  {mib:>8.1f} MiB{flag}")
+        print()
+
+    verdict(counts, stall_ms, queue_sizes, rows)
 
     if warnings:
         print()
@@ -200,7 +209,52 @@ def job_script_report() -> tuple[int, int]:
     return total, stale
 
 
-def verdict(counts: Counter[str], stall_ms: list[int], queue_sizes: list[int]) -> None:
+# Artifacts written per scan. Each entry is (label, directory, glob, warn_above).
+def artifact_locations() -> list[tuple[str, Path, str, int]]:
+    local = Path(os.environ.get("LOCALAPPDATA", "")) / "GeoFooter"
+    # This script lives in <install root>\scripts and is run by path, so the
+    # suite's packages are not importable until the root is on sys.path.
+    here = Path(__file__).resolve().parents[1]
+    try:
+        if str(here) not in sys.path:
+            sys.path.insert(0, str(here))
+        from geofooter.paths import get_install_root
+
+        root = Path(get_install_root())
+    except Exception:
+        root = Path(os.environ["GEOFOOTER_ROOT"]) if os.environ.get("GEOFOOTER_ROOT") else here
+    return [
+        ("job scripts", local, "aes_geo_job_*.vbs", 200),
+        ("header exports", local / "headers", "headers_*.txt", 500),
+        ("applied markers", root / "output", "*.applied", 500),
+        ("fail markers", root / "output", "*.fail", 200),
+        ("footer html", root / "output", "footer_*.html", 500),
+        ("risk reports", root / "output" / "risk_reports", "risk_*.html", 1000),
+        ("banners", root / "output" / "banners", "aes_status_*.png", 500),
+    ]
+
+
+def scan_artifacts() -> list[tuple[str, int, float, bool]]:
+    """(label, count, MiB, over_threshold) for each per-scan artifact folder."""
+    rows: list[tuple[str, int, float, bool]] = []
+    for label, folder, pattern, warn_above in artifact_locations():
+        if not folder.is_dir():
+            continue
+        count = 0
+        size = 0
+        for path in folder.glob(pattern):
+            count += 1
+            try:
+                size += path.stat().st_size
+            except OSError:
+                continue
+        if count:
+            rows.append((label, count, size / 1048576, count > warn_above))
+    return rows
+
+
+def verdict(counts: Counter[str], stall_ms: list[int], queue_sizes: list[int],
+            artifacts: list[tuple[str, int, float, bool]] | None = None) -> None:
     findings: list[str] = []
     if counts["conflict"] >= 5:
         findings.append(
@@ -237,12 +291,22 @@ def verdict(counts: Counter[str], stall_ms: list[int], queue_sizes: list[int]) -
     if counts["footer_fail"]:
         findings.append(f"{counts['footer_fail']} messages ended up with no footer.")
 
+    if counts["job_timeout"]:
+        findings.append(
+            f"{counts['job_timeout']} scan jobs were killed for passing their deadline. "
+            "Only one scan runs at a time, so each of those held up everything behind it."
+        )
+
     total_jobs, stale_jobs = job_script_report()
     if stale_jobs >= 200:
         findings.append(
             f"{total_jobs} job scripts in %LOCALAPPDATA%\\GeoFooter ({stale_jobs} older than 2 days). "
             "The queue tick script is written to the same folder, so this can make that write fail."
         )
+
+    for label, count, mib, over in artifacts or []:
+        if over:
+            findings.append(f"{count} {label} on disk ({mib:.1f} MiB) with no retention policy.")
 
     print("Verdict")
     if findings:

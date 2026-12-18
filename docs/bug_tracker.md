@@ -33,6 +33,18 @@ Use this for **bugs and regressions**, not day-to-day build notes (`WORKLOG.md`)
 
 ## Open
 
+### BUG-046 — Scan output under the install root grows without limit
+
+- **Severity:** S4
+- **Area:** AES
+- **Status:** open
+- **Reported:** 2026-12-18
+- **Summary:** `PurgeOldJobScripts` clears scan scratch files in `%LOCALAPPDATA%\GeoFooter` at each Outlook start, but nothing removes what scans write under `<install root>\output`. Counted on this PC by `scripts\aes_log_health.py`: 7,802 risk reports (58.3 MiB, oldest June 2026), 4,267 banner images (23.3 MiB, oldest March 2026), 1,048 `footer_*.html` (12.8 MiB, oldest July 2025), and 2,463 `.applied` plus 444 `.fail` markers left from September, before those moved to `%LOCALAPPDATA%`. About 95 MiB in 16,000 files.
+- **Repro:** `.venv\Scripts\python.exe scripts\aes_log_health.py`, section "Scan artifacts on disk".
+- **Expected / actual:** Old output is removed or capped / every scan adds files that stay.
+- **Workaround:** none needed yet. Do not delete `output\risk_reports` by hand without deciding what happens to older mail: its footer links open those files.
+- **Notes:** The September markers and old footer files are not linked from anything and could go. Job scripts stood at 479 because the purge runs only at Outlook start and the session began on 2026-12-12.
+
 ### BUG-045 — An untouched starter `history.md` is sent to the Ollama model as context
 
 - **Severity:** S4
@@ -154,6 +166,7 @@ Use this for **bugs and regressions**, not day-to-day build notes (`WORKLOG.md`)
 - **Repro:** Leave Outlook idle with AES ON and several large inboxes; UI stutters every ~90s or locks up.
 - **Fixed in:** 1.5.56 — `IsAesScannedLite` (property / `aes_mark_*` only) for CatchUp and queue skips; GetFirst/GetNext instead of Count; idle CatchUp heartbeat backs off to 240s when nothing was queued.
 - **Update 2026-10-28:** Confirmed loaded — VBA_Log shows 240000 ms idle heartbeats on 2026-10-26.
+- **Update 2026-12-18:** One `UI stall: CatchUpMissedInboxMail held the Outlook thread for 1422ms` at 10:31, fourteen minutes after the PC came back from a 336-minute idle spell with a queue of 11. A single stall just over the 1200 ms line, not the every-90-seconds pattern. Left as fixed; reopen if it repeats.
 - **Related:** BUG-035, PERF-002
 
 ### BUG-038 — CompleteAsyncFooter holds the UI thread 1–7s (logged stalls)
@@ -164,6 +177,7 @@ Use this for **bugs and regressions**, not day-to-day build notes (`WORKLOG.md`)
 - **Reported:** 2026-10-22 (from VBA_Log)
 - **Summary:** HEALTH UI stall lines show `CompleteAsyncFooter` holding Outlook for 1400–7156 ms (HTMLBody write + Save + retries). Inherent cost of writing the footer on Outlook's UI thread.
 - **Update 2026-10-22:** User clarified a brief stall with buffered keystrokes is acceptable. The real pain is total Outlook lockup (BUG-035). Left alone on purpose.
+- **Update 2026-12-18:** Still occurring at the low end of the range: 1360 ms at 14:33 today, and 2282 ms is the worst in the session that began 2026-12-12 (3 stalls in 467 commits).
 - **Related:** BUG-035
 
 ### BUG-034 — Two GURI GUI processes can run at once

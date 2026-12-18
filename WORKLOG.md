@@ -13,6 +13,13 @@ Append an entry **whenever meaningful code or project-doc changes are made**. Ne
 
 ---
 
+### 2026-12-18 — 1.8.23: **Commit the log-health artifact report, with its folder lookup corrected (1.8.23)**
+
+- What: `scripts/aes_log_health.py`, last edited 2026-09-30 and never committed: a `job_timeout` counter ("passed its" deadline lines) and a "Scan artifacts on disk" section with a verdict line for each folder over its threshold.
+- Corrected before committing: `artifact_locations` imported `install_root` from `geofooter.paths`, which does not exist (the function is `get_install_root`), and the script is run by path so `geofooter` was not importable anyway. The failure was swallowed and `output\` was looked for under `%LOCALAPPDATA%\GeoFooter`, so five of the seven rows never appeared. It now puts the install root on `sys.path`, calls `get_install_root`, and falls back to the script's parent folder.
+- Run today (window 2026-12-18, 1540 lines): with the correction the report shows all seven rows. Logged from it: BUG-046 (output grows without limit), updates on BUG-036 and BUG-038 (one stall each), PERF-003 (tick script write failed twice after wake), PERF-004 (open mail left without a footer).
+- Follow-up: BUG-046 needs a decision on risk reports, which older mail links to.
+
 ### 2026-12-18 — 1.8.22: **Commit the Ollama history.md support that gui.py already calls (1.8.22)**
 
 - What: `guri/ollama_client.py`, last edited 2026-09-30 and never committed: `history_path`, `read_history`, `ensure_history_file`, `compose_system_prompt`, the three `history_*` config keys, and `chat(include_history=True)`.

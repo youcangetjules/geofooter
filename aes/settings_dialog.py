@@ -33,7 +33,7 @@ DEFAULT_ROUTE_RISK: Dict[str, Any] = {
 
 DEFAULT_LOGGING: Dict[str, Any] = {
     "enabled": True,
-    "max_mib": 0,
+    "max_mib": 16,
     "levels": {
         "info": True,
         "audit": True,
@@ -140,6 +140,16 @@ QComboBox, QSpinBox, QPlainTextEdit, QLineEdit {
     font-size: 12px;
     color: #1a2e35;
 }
+/* Spin buttons as bare chevrons - no button face, no frame, just the arrow.
+   The chevron images are the SVGs in assets/icons, filled in below. */
+QSpinBox::up-button, QSpinBox::down-button {
+    subcontrol-origin: border;
+    background: transparent;
+    border: none;
+    width: 18px;
+}
+QSpinBox::up-button { subcontrol-position: top right; margin: 2px 4px 0 0; }
+QSpinBox::down-button { subcontrol-position: bottom right; margin: 0 4px 2px 0; }
 QPlainTextEdit { min-height: 72px; max-height: 88px; }
 QPlainTextEdit#consoleView {
     background: #1a2e35;
@@ -174,9 +184,14 @@ QComboBox::drop-down {
 }
 QComboBox::down-arrow { image: url(__CHEVRON__); width: 12px; height: 12px; }
 QComboBox::down-arrow:on { top: 1px; }
-""".replace(
-    "__CHEVRON__",
-    (Path(__file__).resolve().parents[1] / "assets" / "icons" / "chevron_down.svg").as_posix(),
+QSpinBox::up-arrow { image: url(__CHEVRON_UP__); width: 12px; height: 12px; }
+QSpinBox::down-arrow { image: url(__CHEVRON__); width: 12px; height: 12px; }
+"""
+_ICON_DIR = Path(__file__).resolve().parents[1] / "assets" / "icons"
+STYLESHEET = STYLESHEET.replace(
+    "__CHEVRON_UP__", (_ICON_DIR / "chevron_up.svg").as_posix()
+).replace(
+    "__CHEVRON__", (_ICON_DIR / "chevron_down.svg").as_posix()
 )
 
 
@@ -690,9 +705,10 @@ def _normalize_logging(raw: Any) -> Dict[str, Any]:
     if "enabled" in raw:
         cfg["enabled"] = bool(raw.get("enabled"))
     try:
-        cfg["max_mib"] = max(0, int(raw.get("max_mib", 0) or 0))
+        # 0 used to mean unlimited and is still present in older settings files.
+        cfg["max_mib"] = max(4, int(raw.get("max_mib", 0) or 16))
     except (TypeError, ValueError):
-        cfg["max_mib"] = 0
+        cfg["max_mib"] = int(DEFAULT_LOGGING["max_mib"])
     levels = raw.get("levels")
     if isinstance(levels, dict):
         for key in ("info", "audit", "warn", "debug"):
@@ -1150,15 +1166,17 @@ def run_dialog(
     size_row.setSpacing(8)
     size_lbl = QLabel("Max log size")
     size_spin = QSpinBox()
-    size_spin.setRange(0, 10240)
+    # No unlimited option: an uncapped log reached 59 MiB here, which is slow
+    # to trim and too big to read when diagnosing a fault.
+    size_spin.setRange(4, 10240)
     size_spin.setSingleStep(1)
     size_spin.setSuffix(" MiB")
-    size_spin.setValue(int(logging_cfg.get("max_mib") or 0))
+    size_spin.setValue(max(4, int(logging_cfg.get("max_mib") or 16)))
     size_spin.setToolTip(
         "Maximum size of VBA_Log.txt in mebibytes. "
-        "0 is unlimited. When the file grows past this, the oldest lines are removed."
+        "When the file grows past this, the oldest lines are removed."
     )
-    size_hint = QLabel("0 = unlimited. Oldest lines are removed once the file passes this size.")
+    size_hint = QLabel("Oldest lines are removed once the file passes this size. Minimum 4 MiB.")
     size_hint.setObjectName("hint")
     size_row.addWidget(size_lbl)
     size_row.addWidget(size_spin)
@@ -1199,6 +1217,21 @@ def run_dialog(
     log_enabled.toggled.connect(sync_level_enabled)
     sync_level_enabled(log_enabled.isChecked())
     tabs.addTab(log_tab, "Logging")
+
+    # ---- Tab: Version ----
+    try:
+        from aes.settings_panels import build_version_panel
+
+        tabs.addTab(build_version_panel(dialog), "Version")
+    except Exception as exc:  # noqa: BLE001
+        ver_tab = QWidget()
+        ver_layout = QVBoxLayout(ver_tab)
+        ver_err = QLabel(f"Version panel unavailable: {exc}")
+        ver_err.setObjectName("hint")
+        ver_err.setWordWrap(True)
+        ver_layout.addWidget(ver_err)
+        ver_layout.addStretch(1)
+        tabs.addTab(ver_tab, "Version")
 
     # ---- Tab 5: Console ----
     console_tab = QWidget()

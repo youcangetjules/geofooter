@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Extra AES Settings panels: threat-intel keys, trusted senders, witticisms."""
+"""Extra AES Settings panels: threat-intel keys, trusted senders, witticisms, version."""
 from __future__ import annotations
 
 import json
 import os
+import subprocess
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QFormLayout,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
@@ -22,8 +24,10 @@ from PySide6.QtWidgets import (
     QListWidget,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
+    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
@@ -712,4 +716,147 @@ def build_witticisms_panel(parent: QWidget) -> QWidget:
     test_btn.clicked.connect(on_test)
     panel.collect_witticisms = collect  # type: ignore[attr-defined]
     panel.save_poe_key = save_key  # type: ignore[attr-defined]
+    return panel
+
+
+# --------------------------------------------------------------------------- #
+# Version
+# --------------------------------------------------------------------------- #
+
+def _git_describe(repo: Path) -> Dict[str, str]:
+    """Current commit, branch and working-tree state, or {} outside a checkout."""
+    if not (repo / ".git").exists():
+        return {}
+
+    def run(*args: str) -> str:
+        try:
+            out = subprocess.run(
+                ["git", *args],
+                cwd=str(repo),
+                capture_output=True,
+                text=True,
+                timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return out.stdout.strip() if out.returncode == 0 else ""
+
+    info = {
+        "commit": run("rev-parse", "--short", "HEAD"),
+        "branch": run("rev-parse", "--abbrev-ref", "HEAD"),
+        "committed": run("log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M"),
+        "subject": run("log", "-1", "--format=%s"),
+    }
+    info["dirty"] = "yes" if run("status", "--porcelain") else "no"
+    return {k: v for k, v in info.items() if v}
+
+
+def _component_versions(root: Path) -> List[tuple]:
+    """Version strings recorded in each place that must stay in step."""
+    rows: List[tuple] = []
+
+    version_file = root / "VERSION"
+    if version_file.is_file():
+        try:
+            rows.append(("VERSION file", version_file.read_text(encoding="utf-8").strip()))
+        except OSError:
+            pass
+
+    csproj = root / "AesRibbonHost" / "AesRibbonHost.csproj"
+    if csproj.is_file():
+        try:
+            text = csproj.read_text(encoding="utf-8", errors="replace")
+            start = text.find("<Version>")
+            if start >= 0:
+                end = text.find("</Version>", start)
+                rows.append(("Ribbon host", text[start + 9:end].strip()))
+        except OSError:
+            pass
+    return rows
+
+
+def build_version_panel(parent: QWidget | None = None) -> QWidget:
+    """Version, build stamp, git checkout state, and the release history.
+
+    Versions have to stay aligned across VERSION, geofooter/version.py, the
+    changelog and the ribbon host, so this shows each source separately rather
+    than one number - a mismatch is the thing worth seeing.
+    """
+    panel = QWidget(parent)
+    layout = QVBoxLayout(panel)
+    layout.setContentsMargins(16, 16, 16, 16)
+    layout.setSpacing(10)
+
+    try:
+        from geofooter import version as ver
+    except Exception as exc:  # noqa: BLE001
+        msg = QLabel(f"Version information unavailable: {exc}")
+        msg.setObjectName("hint")
+        msg.setWordWrap(True)
+        layout.addWidget(msg)
+        layout.addStretch(1)
+        return panel
+
+    heading = QLabel(f"{ver.SUITE_NAME} {ver.VERSION}")
+    heading.setObjectName("section")
+    layout.addWidget(heading)
+
+    subtitle = QLabel(f"{ver.APP_FULL_NAME}  {ver.APP_SILLY_QUOTE}")
+    subtitle.setObjectName("subtitle")
+    subtitle.setWordWrap(True)
+    layout.addWidget(subtitle)
+
+    root = Path(__file__).resolve().parents[1]
+    form = QFormLayout()
+    form.setSpacing(6)
+    form.addRow("Built", QLabel(ver.VERSION_STAMP or "unrecorded"))
+    form.addRow("Products", QLabel(", ".join(ver.SUITE_PRODUCTS)))
+    form.addRow("Install root", QLabel(str(root)))
+
+    for label, value in _component_versions(root):
+        value_lbl = QLabel(value)
+        if value != ver.VERSION:
+            value_lbl.setText(f"{value}  (does not match {ver.VERSION})")
+            value_lbl.setStyleSheet("color: #b3261e; font-weight: 600;")
+        form.addRow(label, value_lbl)
+
+    git = _git_describe(root)
+    if git:
+        described = git.get("commit", "")
+        if git.get("branch"):
+            described = f"{described} on {git['branch']}"
+        if git.get("dirty") == "yes":
+            described += "  (uncommitted changes)"
+        form.addRow("Checkout", QLabel(described))
+        if git.get("committed"):
+            form.addRow("Last commit", QLabel(git["committed"]))
+        if git.get("subject"):
+            subj = QLabel(git["subject"])
+            subj.setWordWrap(True)
+            form.addRow("", subj)
+    layout.addLayout(form)
+
+    history_heading = QLabel("Release history")
+    history_heading.setObjectName("section")
+    layout.addWidget(history_heading)
+
+    history = QTextBrowser()
+    history.setOpenExternalLinks(False)
+    rows = []
+    for entry in ver.RELEASE_NOTES:
+        release, stamp, notes = entry
+        rows.append(
+            "<p style='margin:0 0 10px 0;'>"
+            f"<b>{release}</b> <span style='color:#6b7f87;'>{stamp}</span><br>"
+            f"{notes}</p>"
+        )
+    history.setHtml(
+        "<div style='font-family:Segoe UI; font-size:12px; color:#1a2e35;'>"
+        + "".join(rows)
+        + "</div>"
+    )
+    history.setMinimumHeight(220)
+    layout.addWidget(history, 1)
+
     return panel

@@ -13,6 +13,18 @@ Append an entry **whenever meaningful code or project-doc changes are made**. Ne
 
 ---
 
+### 2026-12-18 — 1.9.0: **Commit the AES Settings Version tab, log size floor and spin-box chevrons (1.9.0)**
+
+- What: `aes/settings_dialog.py`, `aes/settings_panels.py`, `assets/icons/chevron_up.svg`, last edited 2026-09-30 and never committed.
+  - `build_version_panel`: version, build stamp, `VERSION` file and ribbon host `<Version>` (red on mismatch), `git` commit / branch / dirty state (5 s timeout, no console window), release notes from `geofooter/version.py`. Added as a "Version" tab before Console, with a fallback label if the panel cannot be built.
+  - Logging: `DEFAULT_LOGGING["max_mib"]` 0 → 16, `_normalize_logging` floors at 4 and reads 0 as 16, the spin box range starts at 4 and the "0 = unlimited" wording is gone.
+  - Stylesheet: `QSpinBox` up/down buttons drawn as the chevron SVGs.
+- Minor bump: a new tab, per the versioning rule.
+- Changed today: a stylesheet comment that named a `_chevron_style()` function which does not exist.
+- Checked: the panel and a spin box rendered to an image with the dialog's stylesheet (values and chevrons correct); `_normalize_logging` gives 16 for 0, 4 for 2, 16 for a non-number and for a missing key. Not checked: the full dialog opened from Outlook.
+- Note: "uncommitted changes" on the Checkout line also counts untracked files, so it shows on this PC while `1.5.36`, `scripts/_vba_review.py` and `AesRibbonHost/bin/Release_1.5.63/` sit in the folder.
+- Follow-up: none. No VBA re-import.
+
 ### 2026-12-18 — 1.8.24: **Commit architecture.md, adr.md and the AGENTS.md changes that point at them (1.8.24)**
 
 - What: `architecture.md` and `adr.md` (written 2026-09-30, untracked), `AGENTS.md` (rule 10 on queued tasks, pointers to the two files and `performance.md`, the "which file does a note belong in" table, tables re-aligned), `.markdownlint.json` (line-length rule MD013 off).

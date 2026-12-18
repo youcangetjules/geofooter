@@ -20,9 +20,16 @@ e.g. `Fix Create-GURI silent insert failure for long document paths`.
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-18
+
+- **AES Settings has a Version tab.** It shows the suite version and build time, the version recorded in the `VERSION` file and in the ribbon host (in red if either disagrees), the git commit the install is running from and whether it has uncommitted changes, and the release history. Minor version because it is a new tab.
+- **The log size setting no longer offers "unlimited".** The smallest value is 4 MiB and the default is 16 MiB; a saved 0 is read as 16. Outlook's side has applied the same limits since 1.4.24, so this makes the dialog show what already happens.
+- **Number boxes in AES Settings have plain chevrons** for up and down, matching the drop-down lists.
+- All three were written on 30 September and left uncommitted until now. No VBA change.
+
 ## [1.8.24] — 2026-12-18
 
-- **`architecture.md` and `adr.md` are in the repository.** `AGENTS.md` has pointed at them since October, but the files only existed on this PC. `architecture.md` describes how a mail travels from Outlook through the queue and the Python scanner to its footer, and the rules that must hold; `adr.md` records five decisions and what each one cost. `AGENTS.md` gains the rule that queued tasks are done strictly in order, and a table saying which file a note belongs in. Docs only.
+- **`architecture.md` and `adr.md` are in the repository.** The copy of `AGENTS.md` on this PC has pointed at them since October, but neither that copy nor the files had been committed. `architecture.md` describes how a mail travels from Outlook through the queue and the Python scanner to its footer, and the rules that must hold; `adr.md` records five decisions and what each one cost. `AGENTS.md` gains the rule that queued tasks are done strictly in order, and a table saying which file a note belongs in. Docs only.
 
 ## [1.8.23] — 2026-12-18
 

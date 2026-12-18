@@ -4,12 +4,12 @@
 
 **Aliniant Email Scanner (AES)** and related tools for Outlook email security analysis, plus **GURI** (Globally Unique Record Identifier) management.
 
-| Product | Role |
-| --------- | ------ |
-| **AES (GeoFooter)** | Outlook add-in path: watch inbox → export headers/body → Python scan → inject risk banner + HTML footer into the mail |
-| **GURI** | Desktop GUI to browse/create/search unique IDs for emails and documents; used by AES when stamping analysis. Includes **Aura** tab (Incogni-style opt-out / erasure request tracking). |
-| **Aura** | Aliniant Universal Removal Application — data-broker removal workspace (launched from the Outlook ribbon; lives as a GURI tab). |
-| **AesRibbonHost** | Optional COM/ribbon host for AES UI in Outlook |
+| Product             | Role                                                                                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AES (GeoFooter)** | Outlook add-in path: watch inbox → export headers/body → Python scan → inject risk banner + HTML footer into the mail                                                                  |
+| **GURI**            | Desktop GUI to browse/create/search unique IDs for emails and documents; used by AES when stamping analysis. Includes **Aura** tab (Incogni-style opt-out / erasure request tracking). |
+| **Aura**            | Aliniant Universal Removal Application — data-broker removal workspace (launched from the Outlook ribbon; lives as a GURI tab).                                                        |
+| **AesRibbonHost**   | Optional COM/ribbon host for AES UI in Outlook                                                                                                                                         |
 
 Primary user flow: new mail arrives in Outlook → VBA queues a **compact** scan → `aes\geolocate_headers.py` runs out-of-process → VBA embeds a PNG status strip and footer (actions via `aes://`).
 
@@ -61,6 +61,7 @@ Do **not** keep obsolete trees (`Old\`, `_archive\`) in the published repo, and 
 7. **Versioning** — SemVer `MAJOR.MINOR.PATCH` in `VERSION` + `geofooter\version.py` + `CHANGELOG.md` + AesRibbonHost `<Version>`. **Bump on every meaningful patch commit** (do not ship code/docs fixes under an unchanged version). **~90% of bumps are PATCH**; MINOR for new features; MAJOR only for breaking contracts. Keep versions aligned across those files.
 8. **Commit captions** — every commit message **must** open with a short caption stating what was done (imperative, specific). Example: `Fix Create-GURI silent insert failure for long document paths`. Do not use vague messages like `update` or `wip`.
 9. **Install root** — never hard-code `C:\GeoFooter`. Use `geofooter.paths` (Python) / `MSCANPaths` (VBA). User sets root in GURI → Database → Install root.
+10. **Queued tasks are strictly sequential** — when several prompts are queued, work them **in the exact order they were delivered**. Finish one task completely (code, version bump, `WORKLOG.md`, commit, push) before starting the next. Do not reorder by difficulty, batch unrelated tasks into one commit, merge a later prompt into an earlier one, or skip ahead because a later prompt looks related. If a later prompt changes the meaning of an earlier one, say so and ask rather than silently resequencing.
 
 ## Quick pointers
 
@@ -68,4 +69,17 @@ Do **not** keep obsolete trees (`Old\`, `_archive\`) in the published repo, and 
 - Dependencies: `requirements.txt`
 - Runtime data: `%LOCALAPPDATA%\GeoFooter\` (logs, jobs, sender history, settings)
 - Change history: `WORKLOG.md` · release history: `CHANGELOG.md` · bugs: `docs/bug_tracker.md` · current: `VERSION`
+- How it fits together: `architecture.md` · why it is built that way: `adr.md`
+- Symptoms before they are bugs (glitches, slowdowns, freezes): `performance.md`
 - Agent persona / skills: `SKILLS.md`
+
+### Which file does a note belong in?
+
+| Note                                               | File                                      |
+| -------------------------------------------------- | ----------------------------------------- |
+| "Outlook stuttered when that mail arrived"         | `performance.md` (symptom, cause unknown) |
+| "Confirmed: footer retry storm repaints the item"  | `docs/bug_tracker.md`                     |
+| "Chose out-of-process Python over VBA scanning"    | `adr.md`                                  |
+| "Scan pipeline: Outlook → queue → Python → footer" | `architecture.md`                         |
+| "Fixed X in module Y today"                        | `WORKLOG.md`                              |
+| "1.4.10 shipped these fixes"                       | `CHANGELOG.md`                            |

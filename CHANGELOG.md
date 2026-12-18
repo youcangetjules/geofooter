@@ -20,6 +20,10 @@ e.g. `Fix Create-GURI silent insert failure for long document paths`.
 
 ## [Unreleased]
 
+## [1.8.24] — 2026-12-18
+
+- **`architecture.md` and `adr.md` are in the repository.** `AGENTS.md` has pointed at them since October, but the files only existed on this PC. `architecture.md` describes how a mail travels from Outlook through the queue and the Python scanner to its footer, and the rules that must hold; `adr.md` records five decisions and what each one cost. `AGENTS.md` gains the rule that queued tasks are done strictly in order, and a table saying which file a note belongs in. Docs only.
+
 ## [1.8.23] — 2026-12-18
 
 - **The log health report counts what scans leave on disk.** `scripts\aes_log_health.py` now lists job scripts, header exports, markers, footer files, risk reports and banners with their number and size, flags the ones that keep growing, and reports scan jobs that were stopped for running past their deadline. Its first run here found about 95 MiB in 16,000 files under `output\` that nothing removes (BUG-046, not fixed).

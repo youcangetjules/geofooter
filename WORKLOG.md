@@ -13,6 +13,14 @@ Append an entry **whenever meaningful code or project-doc changes are made**. Ne
 
 ---
 
+### 2026-12-18 — 1.8.24: **Commit architecture.md, adr.md and the AGENTS.md changes that point at them (1.8.24)**
+
+- What: `architecture.md` and `adr.md` (written 2026-09-30, untracked), `AGENTS.md` (rule 10 on queued tasks, pointers to the two files and `performance.md`, the "which file does a note belong in" table, tables re-aligned), `.markdownlint.json` (line-length rule MD013 off).
+- Why: the working `AGENTS.md` has been the one agents read; the committed copy lacked rule 10 and named no architecture files.
+- Corrected before committing: `architecture.md` said `MSCANIdle.IsItemOnScreen` defers the footer while a mail is selected or open. Nothing calls that function now; since 1.4.12 `CompleteAsyncFooter` applies the footer to the mail on screen and leaves a busy item unfooted. The diagram line and invariant 4 say so.
+- Not re-checked: the rest of both files against the code. They describe the suite as of 2026-09-30; the module and function names they cite still exist.
+- Follow-up: none.
+
 ### 2026-12-18 — 1.8.23: **Commit the log-health artifact report, with its folder lookup corrected (1.8.23)**
 
 - What: `scripts/aes_log_health.py`, last edited 2026-09-30 and never committed: a `job_timeout` counter ("passed its" deadline lines) and a "Scan artifacts on disk" section with a verdict line for each folder over its threshold.
